@@ -1,0 +1,61 @@
+spec fn digits(n: int) -> int
+    requires n >= 0
+    decreases n
+{
+    if n < 10 { 1 } else { 1 + digits(n / 10) }
+}
+
+spec fn decimal(data: Seq<u8>, at: int, end: int, n: int) -> bool
+    requires n >= 0
+    decreases n
+{
+    0 <= at < end <= data.len()
+        && data[end - 1] == 48 + n % 10
+        && (if n < 10 { end == at + 1 } else { decimal(data, at, end - 1, n / 10) })
+}
+
+spec fn formatted(before: Seq<u8>, after: Seq<u8>, at: int, end: int, n: int) -> bool {
+    0 <= at < end <= after.len()
+        && before.len() == after.len()
+        && (if n < 0 {
+            after[at] == 45 && decimal(after, at + 1, end, -n)
+        } else {
+            decimal(after, at, end, n)
+        })
+        && forall |i in 0..after.len()| (i < at || i >= end) ==> after[i] == before[i]
+}
+
+spec fn short(length: int, at: int, n: int) -> bool {
+    length < at + (if n < 0 { 1 + digits(-n) } else { digits(n) })
+}
+
+spec fn wide(high: int, low: int) -> int {
+    high * 4294967296 * 4294967296 + low
+}
+
+/// Write decimal ASCII starting at at. Return the exclusive end on success.
+pub fn format_u64(out: &mut [u8], at: usize, value: u64) -> Option<usize>
+    ensures match result {
+        Some(end) => formatted(old(out), out, at as int, end as int, value as int),
+        None => out == old(out) && short(out.len(), at as int, value as int),
+    };
+
+pub fn format_i64(out: &mut [u8], at: usize, value: i64) -> Option<usize>
+    ensures match result {
+        Some(end) => formatted(old(out), out, at as int, end as int, value as int),
+        None => out == old(out) && short(out.len(), at as int, value as int),
+    };
+
+/// The first limb supplies bits 127..64 and the second supplies bits 63..0.
+pub fn format_u128(out: &mut [u8], at: usize, high: u64, low: u64) -> Option<usize>
+    ensures match result {
+        Some(end) => formatted(old(out), out, at as int, end as int, wide(high as int, low as int)),
+        None => out == old(out) && short(out.len(), at as int, wide(high as int, low as int)),
+    };
+
+/// Interpret the high limb as signed two's complement.
+pub fn format_i128(out: &mut [u8], at: usize, high: i64, low: u64) -> Option<usize>
+    ensures match result {
+        Some(end) => formatted(old(out), out, at as int, end as int, wide(high as int, low as int)),
+        None => out == old(out) && short(out.len(), at as int, wide(high as int, low as int)),
+    };

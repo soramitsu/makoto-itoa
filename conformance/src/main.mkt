@@ -1,0 +1,81 @@
+fn emit(bytes: &[u8], end: Option<usize>) -> bool
+    uses io
+{
+    let limit = match end {
+        Some(n) => n,
+        None => {
+            return false;
+        },
+    };
+    if limit < 2 || limit >= bytes.len() || bytes[0] != 255 || bytes[limit] != 255 {
+        return false;
+    }
+    let mut i: usize = 1;
+    while i < limit
+        invariant 1 <= i <= limit && limit < bytes.len()
+        decreases limit - i
+    {
+        print_uint(bytes[i] as u64);
+        print_str(" ");
+        i += 1;
+    }
+    println();
+    true
+}
+
+fn main() -> u8
+    uses io
+{
+    let limbs = [
+        0u64,
+        1,
+        9,
+        10,
+        99,
+        100,
+        4294967295,
+        4294967296,
+        9999999999999999999,
+        10000000000000000000,
+        9223372036854775807,
+        9223372036854775808,
+        u64::MAX,
+    ];
+    let mut out = [255u8; 42];
+    let mut i: usize = 0;
+    while i < limbs.len()
+        invariant i <= limbs.len()
+        decreases limbs.len() - i
+    {
+        let high = limbs[i];
+        out = [255u8; 42];
+        let unsigned = itoa::format_u64(&mut out, 1, high);
+        if !emit(&out, unsigned) {
+            return 1;
+        }
+        out = [255u8; 42];
+        let signed = itoa::format_i64(&mut out, 1, high as% i64);
+        if !emit(&out, signed) {
+            return 1;
+        }
+        let mut j: usize = 0;
+        while j < limbs.len()
+            invariant j <= limbs.len()
+            decreases limbs.len() - j
+        {
+            out = [255u8; 42];
+            let wide_unsigned = itoa::format_u128(&mut out, 1, high, limbs[j]);
+            if !emit(&out, wide_unsigned) {
+                return 1;
+            }
+            out = [255u8; 42];
+            let wide_signed = itoa::format_i128(&mut out, 1, high as% i64, limbs[j]);
+            if !emit(&out, wide_signed) {
+                return 1;
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    0
+}
